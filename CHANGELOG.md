@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.7.1
+
+- La carte est dans le catalogue par défaut de HACS : les README commencent par la recherche HACS (« Proxmox Card »), le dépôt personnalisé reste en secours. Badge « HACS Default ».
+- Projet : Dependabot propose chaque mois la mise à jour des GitHub Actions des workflows.
+
 ## 1.7.0
 
 - Sauvegardes trop anciennes : pastille orange quand la dernière sauvegarde d'un nœud a plus de 26 h, rouge au-delà de 50 h (`thresholds.backup_age`), pour repérer une planification arrêtée sans bruit.

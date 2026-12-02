@@ -3,7 +3,7 @@
  * https://github.com/dougiteixeira/proxmoxve
  * Vanilla JS, Shadow DOM, no dependencies.
  */
-const VERSION = "1.7.0";
+const VERSION = "1.7.1";
 // Integration domain: `proxmoxve_custom` since proxmoxve 6.0; `proxmoxve` before (now also the domain of the core integration).
 const PLATFORM = "proxmoxve_custom", LEGACY_PLATFORM = "proxmoxve";
 
