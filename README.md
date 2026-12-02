@@ -2,7 +2,7 @@
 
 **English** · [Français](README.fr.md)
 
-[![HACS Custom](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://hacs.xyz)
+[![HACS Default](https://img.shields.io/badge/HACS-Default-41BDF5.svg)](https://hacs.xyz)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Validate](https://github.com/aubierr/ha-proxmox-card/actions/workflows/validate.yml/badge.svg)](https://github.com/aubierr/ha-proxmox-card/actions/workflows/validate.yml)
 
@@ -10,7 +10,7 @@ A Lovelace card for Home Assistant that shows your **Proxmox VE** infrastructure
 
 It is built on dougiteixeira's [**Proxmox VE Custom**](https://github.com/dougiteixeira/proxmoxve) integration (domain `proxmoxve_custom` since 6.0): plain JavaScript, no dependencies (no Mushroom, card-mod or button-card), automatic light / dark theme.
 
-[![Open your Home Assistant instance and add this repository to HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=aubierr&repository=ha-proxmox-card&category=plugin) **Add the card to HACS**
+[![Open your Home Assistant instance and open this repository in HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=aubierr&repository=ha-proxmox-card&category=plugin) **Open the card in HACS**
 
 <p align="center">
   <img src="docs/screenshots/card-light.png" width="48%" alt="Proxmox card, light theme">
@@ -91,17 +91,28 @@ No change to the card's configuration is needed. Migrating the integration itsel
 
 ## Installation
 
-### With HACS (custom repository)
+### With HACS (recommended)
 
-In one click (needs [My Home Assistant](https://my.home-assistant.io) set up with the address of your instance):
+The card is in the default HACS store, no repository to add:
 
-[![Open your Home Assistant instance and add this repository to HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=aubierr&repository=ha-proxmox-card&category=plugin)
+1. Open **HACS** and search for **Proxmox Card**.
+2. Open it, then **Download**.
+3. Reload the browser (Ctrl+F5).
 
-Or by hand:
+Or in one click (needs [My Home Assistant](https://my.home-assistant.io) set up with the address of your instance):
+
+[![Open your Home Assistant instance and open this repository in HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=aubierr&repository=ha-proxmox-card&category=plugin)
+
+<details>
+<summary>Card not found in the search? Add it as a custom repository</summary>
+
+On an older HACS, or if the store has not refreshed yet:
 
 1. HACS → ⋮ menu → **Custom repositories**.
 2. Add `https://github.com/aubierr/ha-proxmox-card`, type **Dashboard** (Lovelace).
 3. Install **Proxmox Card**, then reload the browser (Ctrl+F5).
+
+</details>
 
 ### Manual
 
