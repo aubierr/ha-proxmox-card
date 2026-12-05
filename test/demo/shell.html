@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Proxmox Card demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Instrument+Sans:wght@500;700&display=swap">
+<style>
+/* VOICE: a product demo, quiet and exact; the card does the talking.
+   IDEA: a Home Assistant dashboard on a workbench, with the knobs of the card's configuration beside it.
+   PICTURE: the live card itself, large, at the top, on a dashboard-grey stage.
+   COLOUR and TYPE: Proxmox orange #e57000 as the one accent, graphite ink, white; Instrument Sans titles, Roboto like Home Assistant.
+   LAYOUT: stage left (the card), controls and the event log in a column at right; stacked under 900px. */
+:root{color-scheme:light dark;--bg:light-dark(#f4f5f7,#101214);--ink:light-dark(#1b1f24,#e6e8eb);--mute:light-dark(#5d6670,#9aa3ad);--line:light-dark(#dde1e6,#2a2f35);--panel:light-dark(#fff,#171a1e);--acc:#e57000}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Roboto,system-ui,sans-serif;overflow-x:clip}
+a{color:inherit}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;padding:18px max(4vw,16px);border-bottom:1px solid var(--line);background:var(--panel)}
+.logo{width:40px;height:40px;border-radius:11px;background:var(--acc);display:grid;place-items:center;color:#fff;flex:none}
+.logo svg{width:24px;height:24px}
+h1{font:700 clamp(22px,3vw,30px)/1.05 "Instrument Sans",Roboto,sans-serif;margin:0;text-wrap:balance}
+.sub{color:var(--mute);font-size:14px;margin:2px 0 0}
+.links{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+.links a{font-size:14px;font-weight:500;text-decoration:none;padding:9px 14px;border-radius:999px;border:1px solid var(--line);min-height:40px;display:inline-flex;align-items:center}
+.links a.main{background:var(--acc);border-color:var(--acc);color:#fff}
+main{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:24px;padding:24px max(4vw,16px) 40px;max-width:1240px;margin:0 auto}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
+/* the dashboard: Home Assistant's own variables, so the card looks as it does at home */
+.stage{--primary-text-color:#212121;--secondary-text-color:#727272;--card-background-color:#fff;--secondary-background-color:#f1f3f4;--primary-background-color:#eceff1;--success-color:#43a047;--warning-color:#ffa600;--error-color:#db4437;--disabled-text-color:#9e9e9e;
+  background:var(--primary-background-color);border-radius:18px;padding:clamp(12px,2.5vw,28px);border:1px solid var(--line);color:var(--primary-text-color)}
+.stage.dark{--primary-text-color:#e1e1e1;--secondary-text-color:#9b9b9b;--card-background-color:#1c1c1c;--secondary-background-color:#2b2b2b;--primary-background-color:#111}
+.slot{margin:0 auto;transition:max-width .25s}
+.slot.full{max-width:780px}.slot.phone{max-width:390px}.slot.guest{max-width:460px}
+ha-card{background:var(--card-background-color);border-radius:12px;display:block;box-shadow:0 1px 3px rgba(0,0,0,.18)}
+aside{display:flex;flex-direction:column;gap:16px}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+.box h2{font:700 17px/1.2 "Instrument Sans",Roboto,sans-serif;margin:0 0 12px}
+label.f{display:block;font-size:13px;color:var(--mute);margin:12px 0 4px}
+label.f:first-of-type{margin-top:0}
+select,input[type=color]{width:100%;min-height:44px;font:16px Roboto,sans-serif;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);padding:0 10px}
+input[type=color]{padding:4px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{flex:1 1 auto;min-height:40px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;font:500 14px Roboto,sans-serif;cursor:pointer;padding:0 10px}
+.seg button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.chk{display:flex;align-items:center;gap:10px;margin-top:12px;font-size:15px;min-height:32px;cursor:pointer}
+.chk input{width:20px;height:20px;accent-color:var(--acc)}
+button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+pre{margin:0;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px;font:13px/1.5 ui-monospace,Consolas,monospace;overflow-x:auto}
+.copy{margin-top:8px;min-height:40px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;font:500 14px Roboto,sans-serif;padding:0 14px;cursor:pointer}
+#log{list-style:none;margin:0;padding:0;font-size:14px;max-height:220px;overflow:auto}
+#log li{padding:7px 0;border-top:1px solid var(--line)}#log li:first-child{border-top:0}
+#log b{font-weight:500}#log small{display:block;color:var(--mute);font-size:13px;overflow-wrap:anywhere}
+.empty{color:var(--mute);font-size:14px;margin:0}
+.note{color:var(--mute);font-size:13px;margin:12px 0 0}
+/* more-info stand-in */
+#mi{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;place-items:center;padding:16px;z-index:10}
+#mi.on{display:grid}
+#mi .dlg{background:var(--panel);color:var(--ink);border-radius:16px;max-width:480px;width:100%;max-height:85vh;overflow:auto;padding:20px;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+#mi h3{font:700 19px/1.2 "Instrument Sans",Roboto,sans-serif;margin:0 0 4px;overflow-wrap:anywhere}
+#mi .st{font-size:28px;font-weight:700;margin:10px 0}
+#mi .close{float:right;min-height:40px;min-width:40px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);cursor:pointer;font-size:18px}
+@media(prefers-reduced-motion:reduce){.slot{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M13,18H14A1,1 0 0,1 15,19H22V21H15A1,1 0 0,1 14,22H10A1,1 0 0,1 9,21H2V19H9A1,1 0 0,1 10,18H11V16H4A1,1 0 0,1 3,15V11A1,1 0 0,1 4,10H20A1,1 0 0,1 21,11V15A1,1 0 0,1 20,16H13V18M4,2H20A1,1 0 0,1 21,3V7A1,1 0 0,1 20,8H4A1,1 0 0,1 3,7V3A1,1 0 0,1 4,2M9,6H10V4H9V6M9,14H10V12H9V14M5,4V6H7V4H5M5,12V14H7V12H5Z"/></svg></div>
+  <div><h1 data-t="title">Proxmox Card, en direct</h1><p class="sub" data-t="sub">Démo de la carte Lovelace v{{VERSION}} sur une installation fictive</p></div>
+  <nav class="links"><a class="main" href="https://github.com/aubierr/ha-proxmox-card" data-t="gh">Code et installation</a><a href="https://github.com/aubierr/ha-proxmox-card/releases" data-t="rel">Nouveautés</a></nav>
+</header>
+<main>
+  <section class="stage" id="stage" aria-label="Dashboard"><div class="slot full" id="slot"></div></section>
+  <aside>
+    <div class="box">
+      <h2 data-t="try">Essayer</h2>
+      <label class="f" data-t="view">Affichage</label>
+      <div class="seg" id="view"><button data-v="full" aria-pressed="true" data-t="vFull">Carte complète</button><button data-v="phone" aria-pressed="false" data-t="vPhone">Téléphone</button><button data-v="guest" aria-pressed="false" data-t="vGuest">Un invité</button></div>
+      <label class="f" data-t="scenario">Situation</label>
+      <div class="seg" id="scen"><button data-v="alerts" aria-pressed="true" data-t="sAlerts">Avec alertes</button><button data-v="calm" aria-pressed="false" data-t="sCalm">Tout va bien</button></div>
+      <label class="f" for="lang" data-t="lang">Langue de la carte</label>
+      <select id="lang"></select>
+      <label class="f" data-t="theme">Thème du tableau de bord</label>
+      <div class="seg" id="theme"><button data-v="light" aria-pressed="true" data-t="tLight">Clair</button><button data-v="dark" aria-pressed="false" data-t="tDark">Sombre</button></div>
+      <label class="f" for="accent" data-t="accent">Couleur d'accent</label>
+      <input type="color" id="accent" value="#e57000">
+      <label class="chk"><input type="checkbox" id="compact"><span data-t="compact">Mode compact</span></label>
+      <p class="note" data-t="hint">Survolez les pastilles pour le détail, cliquez sur un nœud ou un invité, ouvrez les menus « ⋯ ».</p>
+    </div>
+    <div class="box">
+      <h2 data-t="yaml">Configuration</h2>
+      <pre id="yaml"></pre>
+      <button class="copy" id="copy" data-t="copy">Copier</button>
+    </div>
+    <div class="box">
+      <h2 data-t="log">Ce que la carte envoie</h2>
+      <ul id="log"></ul>
+      <p class="empty" id="logEmpty" data-t="logEmpty">Rien pour l'instant. Les boutons d'action demandent une confirmation (second clic).</p>
+      <p class="note" data-t="fake">Données fictives : aucune action n'atteint un vrai serveur Proxmox.</p>
+    </div>
+  </aside>
+</main>
+<div id="mi" role="dialog" aria-modal="true" aria-labelledby="miT"><div class="dlg"><button class="close" id="miX" aria-label="Fermer">×</button><h3 id="miT"></h3><small id="miId"></small><div class="st" id="miS"></div><pre id="miA"></pre></div></div>
+
+<script>
+{
+  // <ha-icon> stand-in: the Material Design Icons Home Assistant uses, embedded
+  const ICONS = /*ICONS*/;
+  const FALLBACK = "M12,2A10,10 0 1,0 22,12A10,10 0 0,0 12,2Z";
+  customElements.define("ha-icon", class extends HTMLElement {
+    static get observedAttributes() { return ["icon"]; }
+    connectedCallback() { this.style.cssText = "display:inline-flex;width:var(--mdc-icon-size,24px);height:var(--mdc-icon-size,24px)"; this._draw(); }
+    attributeChangedCallback() { this._draw(); }
+    _draw() {
+      const n = (this.getAttribute("icon") || "").replace("mdi:", "");
+      if (n) this.innerHTML = `<svg viewBox="0 0 24 24" width="100%" height="100%" aria-hidden="true"><path fill="currentColor" d="${ICONS[n] || FALLBACK}"/></svg>`;
+    }
+  });
+  // the fictional installation (same data as the project's test page)
+  window.makeHass = (lang, calm) => {
+    const q = new URLSearchParams("");
+/*MOCK*/
+  };
+}
+</script>
+<script type="module">
+import { ProxmoxCard, ProxmoxGuestCard } from "./proxmox-card.js";
+{
+  const T = {
+    fr: { title: "Proxmox Card, en direct", sub: "Démo de la carte Lovelace v{{VERSION}} sur une installation fictive", gh: "Code et installation", rel: "Nouveautés", try: "Essayer", view: "Affichage", vFull: "Carte complète", vPhone: "Téléphone", vGuest: "Un invité", scenario: "Situation", sAlerts: "Avec alertes", sCalm: "Tout va bien", lang: "Langue de la carte", theme: "Thème du tableau de bord", tLight: "Clair", tDark: "Sombre", accent: "Couleur d'accent", compact: "Mode compact", hint: "Survolez les pastilles pour le détail, cliquez sur un nœud ou un invité, ouvrez les menus « ⋯ ».", yaml: "Configuration", copy: "Copier", copied: "Copié", log: "Ce que la carte envoie", logEmpty: "Rien pour l'instant. Les boutons d'action demandent une confirmation (second clic).", fake: "Données fictives : aucune action n'atteint un vrai serveur Proxmox.", action: "Action", open: "Ouverture du détail", close: "Fermer" },
+    en: { title: "Proxmox Card, live", sub: "Demo of the Lovelace card v{{VERSION}} on a fictional homelab", gh: "Code and install", rel: "What's new", try: "Try it", view: "View", vFull: "Full card", vPhone: "Phone", vGuest: "One guest", scenario: "Situation", sAlerts: "With alerts", sCalm: "All good", lang: "Card language", theme: "Dashboard theme", tLight: "Light", tDark: "Dark", accent: "Accent colour", compact: "Compact mode", hint: "Hover the pills for details, click a node or a guest, open the \"⋯\" menus.", yaml: "Configuration", copy: "Copy", copied: "Copied", log: "What the card sends", logEmpty: "Nothing yet. Action buttons ask for a second click to confirm.", fake: "Fictional data: no action reaches a real Proxmox server.", action: "Action", open: "Details opened", close: "Close" },
+  };
+  const LANGS = [["en", "English"], ["fr", "Français"], ["de", "Deutsch"], ["es", "Español"], ["it", "Italiano"], ["pt", "Português"], ["nl", "Nederlands"], ["pl", "Polski"], ["cs", "Čeština"], ["sv", "Svenska"], ["da", "Dansk"], ["nb", "Norsk"], ["fi", "Suomi"], ["ru", "Русский"], ["uk", "Українська"], ["tr", "Türkçe"], ["ro", "Română"], ["hu", "Magyar"], ["ja", "日本語"], ["zh", "中文"]];
+  const nav = (navigator.language || "en").slice(0, 2);
+  const s = { view: "full", scen: "alerts", lang: LANGS.some(([c]) => c === nav) ? nav : "en", theme: matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light", accent: "#e57000", compact: false };
+  const $ = (id) => document.getElementById(id);
+  const esc = (v) => String(v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const ui = () => T[s.lang === "fr" ? "fr" : "en"];
+  $("lang").innerHTML = LANGS.map(([c, n]) => `<option value="${c}">${n}</option>`).join("");
+  let hass = null;
+
+  function translate() {
+    const t = ui();
+    document.documentElement.lang = s.lang === "fr" ? "fr" : "en";
+    for (const el of document.querySelectorAll("[data-t]")) el.textContent = t[el.dataset.t];
+    $("miX").setAttribute("aria-label", t.close);
+  }
+  function config() {
+    const c = s.view === "guest" ? { type: "custom:proxmox-guest-card", guest: 101 } : { type: "custom:proxmox-card", title: "Proxmox" };
+    if (s.view === "phone") c.node = "pve";
+    if (s.compact) c.compact = true;
+    if (s.accent.toLowerCase() !== "#e57000") c.accent = s.accent;
+    c.language = s.lang;
+    return c;
+  }
+  function render() {
+    for (const [id, key] of [["view", "view"], ["scen", "scen"], ["theme", "theme"]]) for (const b of $(id).children) b.setAttribute("aria-pressed", String(b.dataset.v === s[key]));
+    $("lang").value = s.lang; $("compact").checked = s.compact; $("accent").value = s.accent;
+    $("stage").classList.toggle("dark", s.theme === "dark");
+    $("slot").className = "slot " + s.view;
+    translate();
+    hass = window.makeHass(s.lang, s.scen === "calm");
+    hass.callService = (domain, service, data, target) => { addLog(`${domain}.${service}`, JSON.stringify({ ...(data || {}), ...(target || {}) })); return Promise.resolve(); };
+    const cfg = config(), { type, ...rest } = cfg;
+    const card = type === "custom:proxmox-guest-card" ? new ProxmoxGuestCard() : new ProxmoxCard();
+    card.setConfig(rest); card.hass = hass;
+    $("slot").replaceChildren(card);
+    $("yaml").textContent = Object.entries(cfg).map(([k, v]) => `${k}: ${typeof v === "string" && v.startsWith("#") ? JSON.stringify(v) : v}`).join("\n");
+  }
+  function addLog(what, detail) {
+    $("logEmpty").hidden = true;
+    const li = document.createElement("li");
+    li.innerHTML = `<b>${esc(what)}</b><small>${esc(detail)}</small>`;
+    $("log").prepend(li);
+  }
+  // segmented controls
+  for (const [id, key] of [["view", "view"], ["scen", "scen"], ["theme", "theme"]]) $(id).addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { s[key] = b.dataset.v; render(); } });
+  $("lang").addEventListener("change", (e) => { s.lang = e.target.value; render(); });
+  $("accent").addEventListener("input", (e) => { s.accent = e.target.value; render(); });
+  $("compact").addEventListener("change", (e) => { s.compact = e.target.checked; render(); });
+  $("copy").addEventListener("click", async () => { try { await navigator.clipboard.writeText($("yaml").textContent); $("copy").textContent = ui().copied; setTimeout(() => { $("copy").textContent = ui().copy; }, 1500); } catch (e) { /* clipboard refused: the text stays selectable */ } });
+  // more-info: what Home Assistant would open
+  const closeMi = () => $("mi").classList.remove("on");
+  document.addEventListener("hass-more-info", (e) => {
+    const id = e.detail?.entityId, st = hass?.states[id];
+    if (!st) return;
+    addLog(ui().open, id);
+    const { friendly_name, ...attrs } = st.attributes || {};
+    const dev = hass.devices[hass.entities[id]?.device_id]?.name, key = hass.entities[id]?.translation_key || id.split(".")[1];
+    $("miT").textContent = friendly_name || (dev ? `${dev} · ${key.replace(/_/g, " ")}` : key);
+    $("miId").textContent = id;
+    $("miS").textContent = st.state + (attrs.unit_of_measurement ? " " + attrs.unit_of_measurement : "");
+    $("miA").textContent = Object.keys(attrs).length ? JSON.stringify(attrs, null, 2) : "{}";
+    $("mi").classList.add("on"); $("miX").focus();
+  });
+  $("miX").addEventListener("click", closeMi);
+  $("mi").addEventListener("click", (e) => { if (e.target === $("mi")) closeMi(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeMi(); });
+  render();
+}
+</script>
+</body>
+</html>

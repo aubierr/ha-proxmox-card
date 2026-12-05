@@ -5,3 +5,6 @@ Thumbs.db
 .vscode/
 .idea/
 node_modules/
+
+# demo build (node test/demo/build.mjs)
+test/demo/out/
