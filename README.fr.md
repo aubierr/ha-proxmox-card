@@ -46,12 +46,13 @@ Elle s'appuie sur l'intégration [**Proxmox VE Custom**](https://github.com/doug
 - **Découverte automatique** : aucune entité à lister, la carte retrouve toutes les entités de l'intégration `proxmoxve_custom` (ou `proxmoxve` avant la 6.0 de l'intégration).
 - **En-tête de synthèse** : nombre de nœuds en ligne, de VM et de conteneurs actifs (pastille orange ou rouge si un nœud est hors ligne).
 - **Résumé du cluster** : avec 2 nœuds ou plus, une tuile « Cluster » (CPU et RAM globaux, nœuds en ligne, quorum perdu signalé).
-- **Alertes** : pastilles sous l'en-tête, visibles seulement quand elles s'appliquent : mises à jour disponibles, sauvegarde en cours, tâches en échec, stockage inactif, disque en défaut, pool ZFS dégradé, Ceph en avertissement ou en erreur, invités sans sauvegarde, certificat bientôt expiré, abonnement non valide. Un clic sur une pastille ouvre l'entité concernée.
+- **Alertes** : pastilles sous l'en-tête, visibles seulement quand elles s'appliquent : mises à jour disponibles, sauvegarde en cours, tâches en échec, stockage inactif, disque en défaut, pool ZFS dégradé, Ceph en avertissement ou en erreur, invités sans sauvegarde, certificat bientôt expiré, abonnement non valide, stockage qui se remplit, invités avec un vieil instantané. Le survol d'une pastille donne le détail (dernières tâches en échec, contrôles Ceph en défaut, émetteur du certificat, échéance de l'abonnement…) ; un clic ouvre l'entité concernée.
 - **Tuiles de nœuds** : statut, uptime, jauges circulaires CPU, RAM et disque, courbes d'historique CPU et RAM (24 h par défaut, lues dans l'historique de Home Assistant), barre de swap, puis une bande bien visible avec la charge système (1 min, et 5 / 15 min si ces capteurs sont activés), l'IO delay (orange / rouge selon `thresholds.io`), la température du CPU (capteurs matériels, selon `thresholds.cpu_temperature`) et la date de la dernière sauvegarde (rouge si elle a échoué) ; la version de Proxmox s'affiche en pastille à côté du nom du nœud.
 - **Liste des invités** (VM et LXC) : statut, nom, numéro, nœud (sur un cluster), adresse IP, uptime, jauges CPU, RAM et disque, part de l'hôte utilisée (« 3,9 % de l'hôte »), et badges (verrouillé, agent invité injoignable, problème signalé, réplication en échec).
 - **Tailles réelles** : espace libre et total des stockages, mémoire et disque utilisés / totaux des nœuds et des invités (affichés, ou au survol).
 - **Pression** : badge orange ou rouge sur un invité dont le CPU, la mémoire ou les E/S sont saturés (indicateurs PSI de Proxmox).
-- **Instantanés** : nombre d'instantanés de chaque invité et bouton pour en créer un (avec confirmation).
+- **Instantanés** : nombre d'instantanés de chaque invité et bouton pour en créer un (avec confirmation) ; le nombre passe en orange ou en rouge quand le plus ancien instantané traîne depuis trop longtemps (`thresholds.snapshot_age`), avec une pastille d'alerte.
+- **Détails au survol** : nœuds hors ligne sur la pastille « en ligne », toutes les adresses IP d'un invité par interface, son nombre de vCPU sur la jauge CPU, l'abonnement du nœud sur la pastille de version, le mode des ressources HA sur la pastille HA.
 - **Réseau par invité** : débit entrant et sortant (ou total depuis le démarrage) sous le nom de chaque invité qui tourne, en octets ou en bits par seconde.
 - **Tri des invités** : réglable dans la configuration (critère, sens, regroupement VM / LXC et ordre des groupes) et par boutons sur la carte (Type et Nœud pour regrouper, puis ID / Nom / État / CPU / RAM ; CPU et RAM mettent les plus chargés en premier ; un second clic sur le critère actif inverse le sens). Le choix fait avec les boutons est conservé jusqu'au rechargement de la page.
 - **Sections repliables** : un clic sur le titre d'une section la replie (le choix est mémorisé dans le navigateur) ; `collapsed` règle l'état par défaut.
@@ -200,6 +201,7 @@ thresholds:
   cpu_temperature: { warning: 75, critical: 90 }   # °C
   forecast:    { warning: 30, critical: 7 }    # jours avant qu'un stockage soit plein
   backup_age:  { warning: 26, critical: 50 }   # heures depuis la dernière sauvegarde d'un nœud
+  snapshot_age: { warning: 14, critical: 30 }  # jours depuis le plus vieil instantané d'un invité
 ```
 
 | Option | Type | Défaut | Description |
@@ -235,7 +237,7 @@ thresholds:
 | `network_unit` | texte | `bytes` | Unité du débit : `bytes` (kB/s, MB/s…) ou `bits` (kbit/s, Mbit/s…) |
 | `show_sizes` | booléen | `true` | Tailles réelles : « 660 GB libres / 2,00 TB » sur les stockages, « 19,5 / 32 GB » sous les jauges des nœuds et sous les barres des invités |
 | `show_pressure` | booléen | `true` | Badge de pression (CPU, mémoire ou E/S) sur les invités dont l'indicateur dépasse `thresholds.pressure` |
-| `show_snapshots` | booléen | `true` | Nombre d'instantanés de l'invité et bouton « Créer un instantané » (confirmation par second clic) |
+| `show_snapshots` | booléen | `true` | Nombre d'instantanés de l'invité et bouton « Créer un instantané » (confirmation par second clic) ; ancienneté du plus vieil instantané et alerte selon `thresholds.snapshot_age` |
 | `show_forecast` | booléen | `true` | Prévision de remplissage des stockages, pools ZFS et Ceph : pente de l'occupation sur 7 jours d'historique, affichée quand le stockage serait plein dans moins d'un an. Pastille d'alerte selon `thresholds.forecast` |
 | `show_filter_bar` | booléen | `true` | Champ de recherche (nom ou ID) et bouton « Problèmes » au-dessus des invités, à partir de 6 invités. Échap vide la recherche |
 | `show_backup_section` | booléen | `true` | Section « Sauvegardes » : dernière tâche de chaque nœud, sauvegarde en cours, invités sans sauvegarde (dépend de `show_backup`) |
@@ -269,7 +271,7 @@ Ces informations viennent d'entités que l'intégration **désactive par défaut
 | Espace libre et total d'un **stockage** | « Disque espace total » et « Disque libre » du stockage | Sans elles, seul le pourcentage est affiché. Les stockages partagés reçoivent une icône, et un stockage désactivé dans Proxmox est grisé |
 | Mémoire et disque d'un **nœud ou d'un invité** | « Mémoire utilisée » + « Mémoire libre » (ou « Mémoire totale »), « Disque espace total » | Le total manquant est déduit des autres valeurs |
 | **Pression** d'un invité | « CPU pressure », « IO pressure », « Memory pressure » | Proxmox 9 ou plus. C'est la part du temps où des tâches ont attendu le CPU, les E/S ou la mémoire : un invité peut être saturé avec un CPU à 20 % |
-| **Instantanés** | « Snapshots » (nombre) et « Create snapshot » (bouton) | Le bouton demande une confirmation et dépend de `show_actions` |
+| **Instantanés** | « Snapshots » (nombre, **désactivé par défaut** dans l'intégration) et « Create snapshot » (bouton) | Le bouton demande une confirmation et dépend de `show_actions`. Avec l'intégration 6.0.5 ou plus, l'ancienneté du plus vieil instantané s'affiche au survol ; orange après 14 jours, rouge après 30 (`thresholds.snapshot_age`), avec une pastille « invités avec un vieil instantané » |
 
 Un badge **bouclier** sur un invité indique qu'il est géré par la haute disponibilité (« HA managed »). Une pastille rouge « stockage presque plein » apparaît en haut de la carte quand un stockage dépasse `thresholds.disk.critical` (90 % par défaut).
 
@@ -369,6 +371,7 @@ C'est la même tuile que dans la carte principale (jauges, réseau, badges, bout
 | `cpu_temperature` (température CPU des nœuds) | 75 °C | 90 °C |
 | `forecast` (jours avant qu'un stockage soit plein, au rythme des 7 derniers jours ; plus bas = plus grave) | 30 jours | 7 jours |
 | `backup_age` (heures depuis la dernière sauvegarde terminée d'un nœud) | 26 h | 50 h |
+| `snapshot_age` (jours depuis le plus vieil instantané d'un invité) | 14 jours | 30 jours |
 | `certificate` (jours avant l'expiration du certificat d'un nœud ; plus bas = plus grave) | 30 jours | 7 jours (rouge aussi une fois expiré) |
 
 Vous pouvez ne surcharger qu'une partie des valeurs ; le reste garde sa valeur par défaut.

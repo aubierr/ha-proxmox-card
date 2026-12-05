@@ -56,7 +56,9 @@
   [["binary_sensor", "status", "on"], ["sensor", "cpu_used", 23], ["sensor", "memory_used_perc", 61], ["sensor", "disk_used_perc", 74], ["sensor", "swap_used_perc", 17],
    ["sensor", "uptime", ago(12.3)], ["sensor", "load_1m", 0.41], ["sensor", "io_wait", 0.8], ["sensor", "version", "9.2.26"], ["sensor", "memory_used", 19.5, { unit_of_measurement: "GB" }], ["sensor", "memory_free", 12.5, { unit_of_measurement: "GB" }],
    ["sensor", "disk_total", 500, { unit_of_measurement: "GB" }], ["sensor", "disk_used", 370, { unit_of_measurement: "GB" }],
-   ["binary_sensor", "update_avail", "on"], ["sensor", "updates_total", 6], ["binary_sensor", "backup_running", "off"], ["sensor", "failed_tasks_count", 0]].forEach(([d, k, v, x]) => ent("n1", d, k, v, x));
+   ["binary_sensor", "update_avail", "on"], ["sensor", "updates_total", 6], ["binary_sensor", "backup_running", "off"]].forEach(([d, k, v, x]) => ent("n1", d, k, v, x));
+  // failed tasks of the last 24 h, newest first (integration 6.0.10: no attributes when there are none)
+  ent("n1", "sensor", "failed_tasks_count", calm ? 0 : 2, calm ? {} : { recent_failures: [{ type: "vzdump", starttime: "2026-12-05 03:00:02", endtime: "2026-12-05 03:41:10", status: "job errors" }, { type: "qmstart", starttime: "2026-12-04 18:12:40", endtime: "2026-12-04 18:12:44", status: "start failed: QEMU exited with code 1" }], last_failure_time: "2026-12-05 03:41:10" });
   // backups: pve backed up 7 h ago (14 min, OK) and backing up homeassistant now; srv2's last run is 3 days old and partly failed
   [["sensor", "backup_last", ago(0.3), { status: "OK", guests: "100,101,102,200", user: "root@pam" }], ["binary_sensor", "backup_status", "off", { status: "OK" }],
    ["sensor", "backup_duration", 14.2, { unit_of_measurement: "min" }]].forEach(([d, k, v, x]) => ent("n1", d, k, v, x));
@@ -77,19 +79,21 @@
   [["binary_sensor", "status", "on"], ["sensor", "cpu_used", 38], ["sensor", "memory_used_perc", 57], ["sensor", "disk_used_perc", 45], ["sensor", "uptime", ago(3.4)], ["sensor", "version", "9.2.26"],
    ["sensor", "load_1m", 0.9], ["sensor", "io_wait", 0.1]].forEach(([d, k, v]) => ent("n2", d, k, v));
   dev("c1", "Proxmox Cluster", "Cluster");
-  [["sensor", "cluster_cpu_used", 31], ["sensor", "cluster_memory_used_perc", 59], ["sensor", "cluster_nodes_online", 2], ["binary_sensor", "quorate", "on"]].forEach(([d, k, v]) => ent("c1", d, k, v));
+  [["sensor", "cluster_cpu_used", 31], ["sensor", "cluster_memory_used_perc", 59], ["binary_sensor", "quorate", "on"]].forEach(([d, k, v]) => ent("c1", d, k, v));
+  ent("c1", "sensor", "cluster_nodes_online", 2, { nodes_total: 2, nodes_offline: [] });
   // ZFS pools, Ceph, backup coverage, certificate and subscription (?calm=1: everything healthy)
   dev("z1", "ZFS pve: rpool", "ZFS", "n1"); dev("z2", "ZFS srv2: tank", "ZFS", "n2");
   [["z1", "ONLINE", 31, 1.8e12], ["z2", calm ? "ONLINE" : "DEGRADED", 64, 8e12]].forEach(([id, h, pct, size]) => {
     ent(id, "sensor", "zfs_health", h); ent(id, "sensor", "zfs_used_perc", pct); ent(id, "sensor", "zfs_free_perc", 100 - pct);
     ent(id, "sensor", "zfs_total", size / 1e9, { unit_of_measurement: "GB" }); ent(id, "sensor", "zfs_used", (size * pct) / 100 / 1e9, { unit_of_measurement: "GB" });
   });
-  ent("c1", "sensor", "ceph_health", calm ? "ok" : "warning"); ent("c1", "sensor", "ceph_used_perc", 63);
+  ent("c1", "sensor", "ceph_health", calm ? "ok" : "warning", { checks: calm ? [] : [{ check: "OSD_NEARFULL", severity: "HEALTH_WARN", message: "1 nearfull osd(s)" }, { check: "POOL_NO_REDUNDANCY", severity: "HEALTH_WARN", message: "1 pool(s) have no replicas configured" }] }); ent("c1", "sensor", "ceph_used_perc", 63);
   ent("c1", "sensor", "ceph_used", 3.15, { unit_of_measurement: "TB" }); ent("c1", "sensor", "ceph_total", 5, { unit_of_measurement: "TB" });
   const nb = calm ? [] : [{ vmid: 200, type: "qemu", name: "windows" }, { vmid: 103, type: "lxc", name: "immich" }];
   ent("c1", "sensor", "guests_without_backup", nb.length, { guests: nb });
-  ent("n1", "sensor", "certificate_expires", new Date(Date.now() + (calm ? 400 : 12.5) * 864e5).toISOString());
-  ent("n2", "sensor", "subscription_status", calm ? "active" : "expired");
+  ent("n1", "sensor", "certificate_expires", new Date(Date.now() + (calm ? 400 : 12.5) * 864e5).toISOString(), { filename: "pveproxy-ssl.pem", subject: "/CN=pve.lan", issuer: "/C=US/O=Let's Encrypt/CN=R11" });
+  ent("n1", "sensor", "subscription_status", "active", { level: "c", product: "Proxmox VE Community Subscription 1 CPU/year", next_due: "2027-03-14" });
+  ent("n2", "sensor", "subscription_status", calm ? "active" : "expired", { level: "c", product: "Proxmox VE Community Subscription 1 CPU/year", next_due: "2026-11-02" });
   const STOR = { s1: 100e9, s2: 800e9, s3: 4e12, s4: 2e12 };
   for (const [id, n, pct, act] of [["s1", "local", 11, "on"], ["s2", "local-lvm", 52, "on"], ["s3", "data", 88, "on"], ["s4", "backup", 67, "on"]]) {
     dev(id, `Storage pve/${n}`, "Storage", "n1"); ent(id, "sensor", "disk_used_perc", pct); ent(id, "binary_sensor", "storage_active", act);
@@ -111,8 +115,8 @@
   for (const [id, name, model, st, cpu, mem, disk, ip] of guests) {
     const host = id === "q2" || id === "l3" ? "n2" : "n1"; // nas and immich run on srv2
     dev(id, name, model, host); ent(id, "sensor", "node", host === "n2" ? "srv2" : "pve");
-    ent(id, "binary_sensor", "status", st === "running" ? "on" : "off"); ent(id, "sensor", "cpu_used", cpu); ent(id, "sensor", "memory_used_perc", mem);
-    ent(id, "sensor", "disk_used_perc", st === "running" ? disk : "unknown"); ent(id, "sensor", "ip_address", ip || "unknown"); ent(id, "sensor", "uptime", ago(5.2));
+    ent(id, "binary_sensor", "status", st === "running" ? "on" : "off"); ent(id, "sensor", "cpu_used", cpu, { cpus: { q1: 2, q2: 4, q3: 4, l1: 4, l2: 1, l3: 2 }[id] }); ent(id, "sensor", "memory_used_perc", mem);
+    ent(id, "sensor", "disk_used_perc", st === "running" ? disk : "unknown"); ent(id, "sensor", "ip_address", ip || "unknown", ip ? { ip_addresses: id === "l1" ? [ip, "172.17.0.1", "fd00::50"] : [ip], interfaces: id === "l1" ? { eth0: [ip, "fd00::50"], docker0: ["172.17.0.1"] } : { eth0: [ip] } } : {}); ent(id, "sensor", "uptime", ago(5.2));
     ent(id, "binary_sensor", "locked", "off");
     if (st === "running") {
       const GB = { q1: [4, 32], q2: [16, 2000], l1: [8, 64], l2: [0.5, 8], l3: [8, 500], q4: [8, 120] }[id];
@@ -122,7 +126,9 @@
       ent(id, "sensor", "pressure_cpu_some", press[0]); ent(id, "sensor", "pressure_io_some", press[1]); ent(id, "sensor", "pressure_memory_some", press[2]);
     }
     ent(id, "binary_sensor", "ha_managed", id === "q1" || id === "l1" ? "on" : "off");
-    ent(id, "sensor", "snapshots", { q1: 3, l1: 1, l3: 2 }[id] || 0); ent(id, "button", "snapshot", "unknown");
+    // snapshots, and when the oldest was taken (integration 6.0.5+): homeassistant's is 41 days old, immich's 18 (?calm=1: recent)
+    const nSnap = { q1: 3, l1: 1, l3: 2 }[id] || 0, oldest = { q1: calm ? 2 : 41, l1: 3, l3: calm ? 5 : 18 }[id];
+    ent(id, "sensor", "snapshots", nSnap, nSnap ? { snapshot_names: [], snapshot_latest: ago(1), snapshot_oldest: ago(oldest) } : {}); ent(id, "button", "snapshot", "unknown");
     if (st === "running") { // cumulative byte counters, like the integration (shown in MB); the card turns them into a rate
       const [rin, rout] = NET[id]; const base = 4000 + id.charCodeAt(1) * 111;
       ent(id, "sensor", "network_in", base + (rin * 1200) / 1e6, { unit_of_measurement: "MB" }); ent(id, "sensor", "network_out", base / 4 + (rout * 1200) / 1e6, { unit_of_measurement: "MB" });

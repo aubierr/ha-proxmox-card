@@ -46,12 +46,13 @@ It is built on dougiteixeira's [**Proxmox VE Custom**](https://github.com/dougit
 - **Automatic discovery**: no entity to list, the card finds every entity of the `proxmoxve_custom` integration (or `proxmoxve` before version 6.0 of the integration).
 - **Summary header**: nodes online, running VMs and containers (orange or red pill when a node is offline).
 - **Cluster summary**: with 2 nodes or more, a "Cluster" tile (overall CPU and RAM, nodes online, lost quorum flagged).
-- **Alerts**: pills under the header, shown only when they apply: updates available, backup running, failed tasks, inactive storage, failing disk, degraded ZFS pool, Ceph warning or error, guests without backup, certificate about to expire, invalid subscription, storage filling up. Clicking a pill opens the entity behind it.
+- **Alerts**: pills under the header, shown only when they apply: updates available, backup running, failed tasks, inactive storage, failing disk, degraded ZFS pool, Ceph warning or error, guests without backup, certificate about to expire, invalid subscription, storage filling up, guests with an old snapshot. Hovering a pill gives the detail (recent failed tasks, failing Ceph checks, certificate issuer, subscription due date…); clicking it opens the entity behind it.
 - **Node tiles**: status, uptime, CPU / RAM / disk ring gauges, CPU and RAM history curves (24 h by default, read from Home Assistant's history), swap bar, then a strip with the system load (1 min, plus 5 / 15 min when those sensors are enabled), the IO delay (orange / red according to `thresholds.io`), the CPU temperature (hardware sensors, `thresholds.cpu_temperature`) and the date of the last backup (red when it failed); the Proxmox version shows as a pill next to the node name, with the new release when one is available.
 - **Guest list** (VMs and LXC): status, name, ID, node (on a cluster), IP address, uptime, CPU / RAM / disk gauges, share of the host used ("3.9 % of host"), and badges (locked, guest agent not responding, problem reported, replication failing).
 - **Real sizes**: free and total space of the storages, used / total memory and disk of the nodes and guests (shown, or on hover).
 - **Pressure**: orange or red badge on a guest whose CPU, memory or IO are saturated (Proxmox PSI metrics).
-- **Snapshots**: number of snapshots of each guest and a button to take one (with confirmation).
+- **Snapshots**: number of snapshots of each guest and a button to take one (with confirmation); the count turns orange or red when the oldest snapshot has been left behind for too long (`thresholds.snapshot_age`), with an alert pill.
+- **Details on hover**: offline nodes on the "online" pill, every IP address by interface of a guest, its number of vCPUs on the CPU gauge, the node's subscription on the version pill, the HA resource mode on the HA pill.
 - **Network per guest**: throughput in and out (or the total since start) under each running guest, in bytes or bits per second.
 - **Guest sorting**: set in the configuration (criterion, direction, VM / LXC grouping and group order) and with buttons on the card (Type and Node to group, then ID / Name / Status / CPU / RAM; CPU and RAM put the busiest first; a second click on the active criterion reverses it). The choice made with the buttons lasts until the page is reloaded.
 - **Collapsible sections**: clicking a section title folds it (remembered in the browser); `collapsed` sets the default.
@@ -200,6 +201,7 @@ thresholds:
   cpu_temperature: { warning: 75, critical: 90 }   # °C
   forecast:    { warning: 30, critical: 7 }    # days before a storage is full
   backup_age:  { warning: 26, critical: 50 }   # hours since a node's last backup
+  snapshot_age: { warning: 14, critical: 30 }  # days since a guest's oldest snapshot
 ```
 
 | Option | Type | Default | Description |
@@ -235,7 +237,7 @@ thresholds:
 | `network_unit` | text | `bytes` | Throughput unit: `bytes` (kB/s, MB/s…) or `bits` (kbit/s, Mbit/s…) |
 | `show_sizes` | boolean | `true` | Real sizes: "660 GB free / 2.00 TB" on storages, "19.5 / 32 GB" under node and guest gauges |
 | `show_pressure` | boolean | `true` | Pressure badge (CPU, memory or IO) on guests above `thresholds.pressure` |
-| `show_snapshots` | boolean | `true` | Snapshot count of the guest and "Create snapshot" button (second click to confirm) |
+| `show_snapshots` | boolean | `true` | Snapshot count of the guest and "Create snapshot" button (second click to confirm); age of the oldest snapshot and alert according to `thresholds.snapshot_age` |
 | `show_forecast` | boolean | `true` | Fill forecast of storages, ZFS pools and Ceph: slope of the usage over 7 days of history, shown when the storage would be full within a year. Alert pill according to `thresholds.forecast` |
 | `show_filter_bar` | boolean | `true` | Search field (name or ID) and "Problems" button above the guests, from 6 guests. Escape clears the search |
 | `show_backup_section` | boolean | `true` | "Backups" section: last run of each node, run in progress, guests without backup (needs `show_backup`) |
@@ -269,7 +271,7 @@ These come from entities the integration **disables by default** (Settings → D
 | Free and total space of a **storage** | "Disk total" and "Disk free" of the storage | Without them, only the percentage shows. Shared storages get an icon, and a storage disabled in Proxmox is dimmed |
 | Memory and disk of a **node or guest** | "Memory used" + "Memory free" (or "Memory total"), "Disk total" | The missing total is deduced from the other values |
 | **Pressure** of a guest | "CPU pressure", "IO pressure", "Memory pressure" | Proxmox 9 or later. The share of time tasks waited for CPU, IO or memory: a guest can be saturated with its CPU at 20 % |
-| **Snapshots** | "Snapshots" (count) and "Create snapshot" (button) | The button asks for confirmation and depends on `show_actions` |
+| **Snapshots** | "Snapshots" (count, **disabled by default** in the integration) and "Create snapshot" (button) | The button asks for confirmation and depends on `show_actions`. With integration 6.0.5 or later, the age of the oldest snapshot shows on hover; orange after 14 days, red after 30 (`thresholds.snapshot_age`), with a "guests with old snapshots" pill |
 
 A **shield** badge on a guest means it is managed by high availability ("HA managed"). A red "storage almost full" pill appears at the top of the card when a storage goes above `thresholds.disk.critical` (90 % by default).
 
@@ -370,6 +372,7 @@ It is the same tile as in the main card (gauges, network, badges, buttons and "�
 | `cpu_temperature` (node CPU temperature) | 75 °C | 90 °C |
 | `forecast` (days before a storage is full at the pace of the last 7 days; lower = worse) | 30 days | 7 days |
 | `backup_age` (hours since a node's last finished backup) | 26 h | 50 h |
+| `snapshot_age` (days since a guest's oldest snapshot was taken) | 14 days | 30 days |
 | `certificate` (days before a node's certificate expires; lower = worse) | 30 days | 7 days (red too once expired) |
 
 You can override only some of the values; the others keep their default.

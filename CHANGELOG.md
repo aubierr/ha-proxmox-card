@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.8.0
+
+- Instantanés oubliés : avec l'intégration 6.0.5 ou plus (attribut `snapshot_oldest`), l'ancienneté du plus vieil instantané s'affiche au survol du nombre d'instantanés, qui passe en orange après 14 jours et en rouge après 30 (`thresholds.snapshot_age`, réglable dans l'éditeur visuel). Pastille « invités avec un vieil instantané » listant les invités concernés ; ces invités comptent dans le filtre « Problèmes ».
+- Tâches en échec : le survol de la pastille liste les dernières tâches échouées (nœud, type, heure, statut) ; un clic ouvre le capteur du nœud.
+- Ceph : les contrôles en défaut (nom, gravité, message) au survol de la pastille et de la tuile Ceph.
+- Nœuds hors ligne nommés au survol de la pastille « en ligne » (en-tête et tuile Cluster).
+- Invités : toutes les adresses IP par interface au survol de la ligne de détail, nombre de vCPU au survol de la jauge CPU.
+- Nœuds : abonnement (statut, offre, prochaine échéance) au survol de la pastille de version et de la pastille « abonnement non valide » ; émetteur du certificat au survol de la pastille du certificat.
+- HA : mode des ressources (`freeze` / `ignore`) au survol de la pastille HA.
+- Compatibilité vérifiée avec l'intégration Proxmox VE Custom 6.0.10.
+
 ## 1.7.1
 
 - La carte est dans le catalogue par défaut de HACS : les README commencent par la recherche HACS (« Proxmox Card »), le dépôt personnalisé reste en secours. Badge « HACS Default ».
