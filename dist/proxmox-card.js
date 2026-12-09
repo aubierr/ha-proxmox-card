@@ -3,7 +3,7 @@
  * https://github.com/dougiteixeira/proxmoxve
  * Vanilla JS, Shadow DOM, no dependencies.
  */
-const VERSION = "1.8.0";
+const VERSION = "1.8.1";
 // Integration domain: `proxmoxve_custom` since proxmoxve 6.0; `proxmoxve` before (now also the domain of the core integration).
 const PLATFORM = "proxmoxve_custom", LEGACY_PLATFORM = "proxmoxve";
 
@@ -797,10 +797,11 @@ export class ProxmoxCard extends HTMLElement {
 
   connectedCallback() {
     clearInterval(this._histTimer);
-    this._histTimer = setInterval(() => { this._loadHistory(true); if (Date.now() - (this._fcAt || 0) > 3600e3) this._loadForecast(true); }, 300000);
+    // a hidden tab does not poll the recorder: the next render after it is shown again refreshes what is older than the period
+    this._histTimer = setInterval(() => { if (document.hidden) return; this._loadHistory(true); if (Date.now() - (this._fcAt || 0) > 3600e3) this._loadForecast(true); }, 300000);
     if (this._cfg && this._hass) this._loadHistory();
   }
-  disconnectedCallback() { clearInterval(this._histTimer); this._syncMenuListeners(); }
+  disconnectedCallback() { clearInterval(this._histTimer); if (this._raf) { cancelAnimationFrame(this._raf); this._raf = 0; } this._syncMenuListeners(); }
 
   static getStubConfig() { return { type: "custom:proxmox-card", title: "Proxmox" }; }
   static getConfigElement() { return document.createElement("proxmox-card-editor"); }
@@ -820,14 +821,22 @@ export class ProxmoxCard extends HTMLElement {
     if (this._hass) this._render();
   }
 
-  // HA sets `hass` on every state change in the house. Only re-render when something this card shows has changed.
+  // HA sets `hass` on every state change in the house. Only re-render when something this card shows has changed,
+  // and at most once per frame: the integration refreshes dozens of entities at each poll, one render covers the whole burst.
   set hass(hass) {
-    const prev = this._hass;
     this._hass = hass;
-    if (prev && this._ids && hass.entities === prev.entities && hass.devices === prev.devices && hass.locale === prev.locale && hass.language === prev.language
-      && !this._dirty && ![...this._ids].some((id) => hass.states[id] !== prev.states[id])) return;
-    this._dirty = false;
-    this._render();
+    const seen = this._seen; // the `hass` of the last render: a change is measured against what is on screen
+    if (!seen || typeof requestAnimationFrame !== "function") { this._render(); return; }
+    if (this._ids && !this._changed(hass, seen)) return;
+    this._raf ||= requestAnimationFrame(() => { this._raf = 0; this._render(); }); // paused in a hidden tab: renders once when it is shown again
+  }
+  /** Did anything the card displays change between two `hass` objects? Allocation-free: this runs on every state change of the house. */
+  _changed(hass, prev) {
+    if (hass.entities !== prev.entities || hass.devices !== prev.devices || hass.locale !== prev.locale || hass.language !== prev.language) return true;
+    const a = hass.states, b = prev.states;
+    if (a === b) return false;
+    for (const id of this._ids) if (a[id] !== b[id]) return true;
+    return false;
   }
   // Masonry view: height in units of 50 px. Use the real height once rendered so columns are balanced correctly.
   getCardSize() { const h = this._root?.offsetHeight; return h ? Math.ceil(h / 50) : 6; }
@@ -1326,6 +1335,8 @@ export class ProxmoxCard extends HTMLElement {
 
   _render() {
     if (!this._cfg || !this._hass) return;
+    if (this._raf) { cancelAnimationFrame(this._raf); this._raf = 0; } // this render covers the one that was waiting
+    this._seen = this._hass;
     this._rid = 0;
     this._histWant = []; this._histRate = new Set();
     this._fcWant = []; this._fc ||= {};

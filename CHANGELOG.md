@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.1
+
+- Performance : les mises à jour de Home Assistant sont regroupées en un seul rendu par image. L'intégration rafraîchit des dizaines d'entités à chaque interrogation ; la carte ne se redessine plus qu'une fois pour toute la rafale, et plus du tout dans un onglet masqué (elle se met à jour dès qu'il réapparaît).
+- Performance : la détection d'un changement ne crée plus de tableau à chaque modification d'état de la maison, et compare l'état affiché (et non le précédent), ce qui évite aussi un rendu inutile quand une valeur revient à son état d'origine.
+- Performance : l'historique n'est plus interrogé toutes les 5 minutes dans un onglet masqué.
+
 ## 1.8.0
 
 - Instantanés oubliés : avec l'intégration 6.0.5 ou plus (attribut `snapshot_oldest`), l'ancienneté du plus vieil instantané s'affiche au survol du nombre d'instantanés, qui passe en orange après 14 jours et en rouge après 30 (`thresholds.snapshot_age`, réglable dans l'éditeur visuel). Pastille « invités avec un vieil instantané » listant les invités concernés ; ces invités comptent dans le filtre « Problèmes ».
