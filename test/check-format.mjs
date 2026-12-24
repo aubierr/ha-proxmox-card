@@ -48,6 +48,17 @@ assert.equal(fitSlope(week((d) => 50 + d).slice(0, 4 * 20)), null); // 6+ hours 
 assert.equal(fitSlope([{ t: NaN, v: 1 }, { t: w0, v: NaN }]), null); // unreadable samples are skipped
 // samples before the start of the window count as the first hour (the recorder's "state at start")
 near(fitSlope([{ t: w0 - 30 * DAY, v: 50 }, ...week((d) => 50 + d).slice(4)], w0), 1, 0.05);
+// whole percentages (integration 7.0+): the recorder keeps the changes only, a few points in 7 days
+const changes = (f) => week(f).map(({ t, v }) => ({ t, v: Math.round(v) })).filter((s, i, l) => !i || s.v !== l[i - 1].v);
+const wEnd = w0 + 7 * DAY;
+assert.ok(changes((d) => 87.2 + 0.4 * d).length < 6);           // too few points without holding the values
+for (const from of [87, 87.2, 87.4, 87.6, 87.8]) near(fitSlope(changes((d) => from + 0.4 * d), w0, wEnd), 0.4, 0.12);
+near(fitSlope(changes((d) => 60 + 2 * d), w0, wEnd), 2, 0.1);
+near(fitSlope(changes((d) => 90 - d), w0, wEnd), -1, 0.1);
+assert.equal(fitSlope(changes((d) => (d < 3 ? 94 : 95)), w0, wEnd), 0); // a single step is no pace: no false alarm
+assert.equal(fitSlope(changes(() => 42), w0, wEnd), 0);
+assert.equal(fitSlope([{ t: w0, v: 50 }, { t: w0 + 3600e3, v: 51 }, { t: w0 + 2 * 3600e3, v: 52 }, { t: w0 + 3 * 3600e3, v: NaN }], w0, wEnd), null); // unavailable since: not held
+assert.equal(fitSlope([{ t: w0, v: 50.5 }, { t: w0 + DAY, v: 51.5 }], w0, wEnd), null); // decimals: unchanged, not held
 assert.equal(daysToFull(2, 60), 20);
 assert.equal(daysToFull(0.5, 99.9), 0);
 assert.equal(daysToFull(0.1, 50), null);     // 500 days: more than a year away

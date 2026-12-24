@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.8.2
+
+- Prévision de remplissage : « plein dans ~X j » reste affiché quand l'intégration 7.0 arrondit les capteurs au pourcentage entier (option « Whole percent »). L'historique ne contient alors que quelques changements par semaine ; la carte tient compte de la durée de chaque palier. Il faut au moins deux changements de palier en 7 jours : un seul ne suffit pas à estimer un rythme.
+- Compatibilité avec l'intégration Proxmox VE Custom 7.0.0 vérifiée sur son code (entités, attributs, action de sauvegarde). Cette version demande Home Assistant 2026.12.1 ou plus.
+
 ## 1.8.1
 
 - Performance : les mises à jour de Home Assistant sont regroupées en un seul rendu par image. L'intégration rafraîchit des dizaines d'entités à chaque interrogation ; la carte ne se redessine plus qu'une fois pour toute la rafale, et plus du tout dans un onglet masqué (elle se met à jour dès qu'il réapparaît).

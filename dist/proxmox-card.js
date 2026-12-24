@@ -3,7 +3,7 @@
  * https://github.com/dougiteixeira/proxmoxve
  * Vanilla JS, Shadow DOM, no dependencies.
  */
-const VERSION = "1.8.1";
+const VERSION = "1.8.2";
 // Integration domain: `proxmoxve_custom` since proxmoxve 6.0; `proxmoxve` before (now also the domain of the core integration).
 const PLATFORM = "proxmoxve_custom", LEGACY_PLATFORM = "proxmoxve";
 
@@ -356,16 +356,28 @@ function nextNet(rec, cur, now) {
 /**
  * Fill rate of a storage in % per day: hourly means of the samples ({ t: ms, v: % }), then a least-squares line.
  * null when there is not enough history (fewer than 6 hours with data, or less than a day between the first and the last).
+ * Whole percentages (integration 7.0+, "Round sensor states: whole percent") change every few days only, and the recorder keeps
+ * nothing in between: the hours without a sample then hold the last value, up to `end`. A single step (two values) says nothing
+ * about the pace: 0.
  */
-function fitSlope(samples, start = -Infinity) {
-  const bins = new Map();
+function fitSlope(samples, start = -Infinity, end = -Infinity) {
+  const bins = new Map(), vals = samples.map((s) => s.v).filter(Number.isFinite), whole = vals.every(Number.isInteger);
   for (const { t, v } of samples) {
     if (!Number.isFinite(t) || !Number.isFinite(v)) continue;
     const k = Math.floor(Math.max(t, start) / 3600e3), b = bins.get(k) || [0, 0];
     bins.set(k, [b[0] + v, b[1] + 1]);
   }
+  if (whole) {
+    const s = samples.filter((x) => Number.isFinite(x.t)).sort((x, y) => x.t - y.t);
+    s.forEach(({ t, v }, i) => {
+      if (!Number.isFinite(v)) return; // unavailable: nothing to hold
+      const to = Math.floor((s[i + 1]?.t ?? end) / 3600e3);
+      for (let k = Math.floor(Math.max(t, start) / 3600e3) + 1; k < to; k++) if (!bins.has(k)) bins.set(k, [v, 1]);
+    });
+  }
   const pts = [...bins].sort((a, b) => a[0] - b[0]).map(([k, [sum, n]]) => [k / 24, sum / n]);
   if (pts.length < 6 || pts[pts.length - 1][0] - pts[0][0] < 1) return null;
+  if (whole && new Set(vals).size < 3) return 0;
   const n = pts.length, mx = pts.reduce((a, q) => a + q[0], 0) / n, my = pts.reduce((a, q) => a + q[1], 0) / n;
   const sxx = pts.reduce((a, q) => a + (q[0] - mx) ** 2, 0), sxy = pts.reduce((a, q) => a + (q[0] - mx) * (q[1] - my), 0);
   return sxx > 0 ? sxy / sxx : null;
@@ -1232,7 +1244,7 @@ export class ProxmoxCard extends HTMLElement {
       const res = await h.callWS({ type: "history/history_during_period", start_time: new Date(start).toISOString(), end_time: new Date(end).toISOString(), entity_ids: ids, include_start_time_state: true, significant_changes_only: false, minimal_response: true, no_attributes: true });
       const out = {};
       for (const id of ids) {
-        const slope = fitSlope((res?.[id] || []).map((e) => ({ t: (e.lu ?? Date.parse(e.last_updated) / 1000) * 1000, v: Number(e.s ?? e.state) })), start);
+        const slope = fitSlope((res?.[id] || []).map((e) => ({ t: (e.lu ?? Date.parse(e.last_updated) / 1000) * 1000, v: Number(e.s ?? e.state) })), start, end);
         if (slope !== null) out[id] = slope;
       }
       this._fc = out;
